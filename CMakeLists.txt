@@ -28,6 +28,8 @@ add_executable(new_target
     mugjc/lexer/rules/lexer_rules.cpp
     mugjc/lexer/rules/lexer_rules.hpp
     mugjc/lexer/types.hpp
+        mugjc/lexer/generator/regex_parser.cpp
+        mugjc/lexer/generator/regex_parser.hpp
 )
 
 target_include_directories(new_target PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})

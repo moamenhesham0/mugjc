@@ -7,26 +7,48 @@
 #include <memory>
 #include <optional>
 #include <string_view>
+#include <variant>
 
 #include "../types.hpp"
 
-namespace mug::lexer {
+namespace mug::ast {
 
-enum class ASTNodeType {
-    kLiteral,
-    kStar,
-    kPlus,
-    kConcatenation,
-    kAlternate,
-    kRange,
-    kLambda
+struct ASTNode;
+struct LiteralNode {
+    lexer::Literal value_;
+};
+struct RangeNode {
+    std::unique_ptr<ASTNode> start_;
+    std::unique_ptr<ASTNode> end_;
+};
+struct LambdaNode {};
+struct StarNode {
+    std::unique_ptr<ASTNode> child_;
+};
+struct PlusNode {
+    std::unique_ptr<ASTNode> child_;
+};
+struct AlternationNode {
+    std::unique_ptr<ASTNode> left_;
+    std::unique_ptr<ASTNode> right_;
+};
+struct ConcatNode {
+    std::unique_ptr<ASTNode> left_;
+    std::unique_ptr<ASTNode> right_;
 };
 
 struct ASTNode {
-    ASTNodeType type_;
-    std::optional<mug::lexer::rule::Literal> literal_;
-    std::unique_ptr<ASTNode> left_;
-    std::unique_ptr<ASTNode> right_;
+    std::variant<LiteralNode, RangeNode, LambdaNode, StarNode, PlusNode,
+                 AlternationNode, ConcatNode>
+        node_;
+
+    static ASTNode Literal(lexer::Literal value);
+    static ASTNode Lambda();
+    static ASTNode Star(ASTNode child);
+    static ASTNode Plus(ASTNode child);
+    static ASTNode Range(ASTNode start, ASTNode end);
+    static ASTNode Alternation(ASTNode left, ASTNode right);
+    static ASTNode Concat(ASTNode left, ASTNode right);
 };
 
 enum class ASTType {
@@ -34,6 +56,7 @@ enum class ASTType {
     kRegularExpression,
     kPunctuation,
 };
+
 class AST {
 public:
     AST() = default;
@@ -45,11 +68,12 @@ public:
     AST(const AST&) = delete;
     AST& operator=(const AST&) = delete;
 
-    AST(const std::string_view regex);
+    AST(ASTNode node, ASTType type);
 
 private:
     std::unique_ptr<ASTNode> root_;
+    ASTType type_;
 };
-}  // namespace mug::lexer
+}  // namespace mug::ast
 
 #endif  // MUGJC_AST_HPP

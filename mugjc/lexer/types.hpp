@@ -45,25 +45,35 @@ enum class REOperator {
     kPlus = '+',
     kStar = '*',
     kRange = '-',
-    kConcatenation = 0,
     kAlternate = '|'
 };
 
-inline const std::unordered_map<REOperator, int> REOperators = {
-    {REOperator::kLeftParenthesis, 0},
-    {REOperator::kRightParenthesis, 0},
-    {REOperator::kAlternate, 1},
-    {REOperator::kConcatenation, 2},
-    {REOperator::kStar, 3},
-    {REOperator::kPlus, 3},
-    {REOperator::kRange, 4}};
+inline const std::unordered_set<REOperator> REOperators = {
+    REOperator::kLeftParenthesis,
+    REOperator::kRightParenthesis,
+    REOperator::kAlternate,
+    REOperator::kStar,
+    REOperator::kPlus,
+    REOperator::kRange};
+
+inline bool IsEqREOp(Literal literal, REOperator op) {
+    return literal == std::to_underlying(op);
+}
+
+inline bool IsPostfix(Literal literal) {
+    return literal == std::to_underlying(REOperator::kPlus) ||
+           literal == std::to_underlying(REOperator::kStar);
+}
 
 inline bool IsREOperator(Literal literal) {
     return REOperators.contains(static_cast<REOperator>(literal));
 }
 
-inline bool HasPrecedence(const REOperator top, const REOperator incoming) {
-    return REOperators.at(top) >= REOperators.at(incoming);
+inline bool IsSpecialLiteral(Literal literal) {
+    return IsREOperator(literal) ||
+           literal == std::to_underlying(Symbol::kEscape) ||
+           literal == std::to_underlying(Symbol::kRegularExpression) ||
+           literal == std::to_underlying(Symbol::kRegularDefinition);
 }
 
 enum class RuleType {
