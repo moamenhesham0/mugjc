@@ -63,9 +63,6 @@ private:
 
     bool IsValidIdentifier(std::string_view name);
 
-    void ReportError(std::string_view source, size_t column,
-                     std::string message) const;
-
     std::optional<rule::Rule> PopPendingRule();
 };
 }  // namespace mug::lexer

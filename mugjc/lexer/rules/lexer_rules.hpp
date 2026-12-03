@@ -16,18 +16,17 @@ struct Rule {
     RuleType type;
     std::string tokenClass_;
     size_t priority_;
-    mug::lexer::AST ast_;
+    mug::ast::AST ast_;
 };
 
-mug::lexer::rule::Rule CreateRegexRule(const std::string_view token_class,
-                                       mug::lexer::ASTNode root,
-                                       size_t priority);
+Rule CreateRegexRule(std::string_view token_class, mug::ast::ASTNode root,
+                     size_t priority);
 
-mug::lexer::rule::Rule CreatePunctuationRule(
-    const mug::lexer::rule::Literal punctuation_symbol, size_t priority);
+Rule CreatePunctuationRule(Literal punctuation_symbol, mug::ast::ASTNode root,
+                           size_t priority);
 
-mug::lexer::rule::Rule CreateKeywordRule(const std::string_view keyword,
-                                         size_t priority);
+Rule CreateKeywordRule(std::string_view keyword, mug::ast::ASTNode root,
+                       size_t priority);
 }  // namespace mug::lexer::rule
 
 #endif  // MUGJC_LEXER_RULES_HPP

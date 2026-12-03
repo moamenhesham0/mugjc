@@ -4,36 +4,43 @@
 
 #include "lexer_rules.hpp"
 
+#include <utility>
+
 namespace mug::lexer::rule {
-static mug::lexer::rule::Rule CreateRegexRule(
-    const std::string_view token_class, ASTNode root, size_t priority) {
+namespace {
+
+Rule CreateRule(RuleType rule_type, std::string token_class,
+                mug::ast::ASTNode root, mug::ast::ASTType ast_type,
+                size_t priority) {
     return Rule{
-        .type = RuleType::kRegularExpression,
-        .tokenClass_ = std::string(token_class),
+        .type = rule_type,
+        .tokenClass_ = std::move(token_class),
         .priority_ = priority,
-        .ast_ = mug::lexer::AST(std::move(root)),
+        .ast_ = mug::ast::AST(std::move(root), ast_type),
     };
 }
 
-mug::lexer::rule::Rule CreatePunctuationRule(
-    const mug::lexer::rule::Literal punctuation_symbol, size_t priority) {
-    std::string symbol_str(1, static_cast<char>(punctuation_symbol));
-    return Rule{
-        .type = RuleType::kPunctuation,
-        .tokenClass_ = symbol_str,
-        .priority_ = priority,
-        .ast_ = mug::lexer::AST(symbol_str),
-    };
+}  // namespace
+
+Rule CreateRegexRule(const std::string_view token_class, mug::ast::ASTNode root,
+                     size_t priority) {
+    return CreateRule(RuleType::kRegularExpression, std::string(token_class),
+                      std::move(root), mug::ast::ASTType::kRegularExpression,
+                      priority);
 }
 
-mug::lexer::rule::Rule CreateKeywordRule(const std::string_view keyword,
-                                         size_t priority) {
-    return Rule{
-        .type = RuleType::kKeyword,
-        .tokenClass_ = std::string(keyword),
-        .priority_ = priority,
-        .ast_ = mug::lexer::AST(keyword),
-    };
+Rule CreatePunctuationRule(const Literal punctuation_symbol,
+                           mug::ast::ASTNode root, size_t priority) {
+    return CreateRule(RuleType::kPunctuation,
+                      std::string(1, static_cast<char>(punctuation_symbol)),
+                      std::move(root), mug::ast::ASTType::kPunctuation,
+                      priority);
+}
+
+Rule CreateKeywordRule(const std::string_view keyword, mug::ast::ASTNode root,
+                       size_t priority) {
+    return CreateRule(RuleType::kKeyword, std::string(keyword), std::move(root),
+                      mug::ast::ASTType::kKeyword, priority);
 }
 
 }  // namespace mug::lexer::rule

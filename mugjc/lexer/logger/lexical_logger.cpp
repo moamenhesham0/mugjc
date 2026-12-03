@@ -5,17 +5,48 @@
 #include "lexical_logger.hpp"
 
 #include <iostream>
+#include <utility>
 
-namespace mug::lexer {
+namespace mug::logger {
+namespace {
 
-void LexicalLogger::Report(const ParseError& error) {
-    std::cerr << "line " << error.line << ':' << error.column
-              << ": error: " << error.message << '\n';
-    if (!error.source.empty()) {
-        const std::size_t indent = error.column > 0 ? error.column - 1 : 0;
-        std::cerr << "  " << error.source << '\n'
+void PrintDiagnostic(std::string_view level, std::size_t line,
+                     std::size_t column, std::string_view source,
+                     std::string_view message) {
+    std::cerr << "line " << line << ':' << column << ": " << level << ": "
+              << message << '\n';
+    if (!source.empty()) {
+        const std::size_t indent = column > 0 ? column - 1 : 0;
+        std::cerr << "  " << source << '\n'
                   << "  " << std::string(indent, ' ') << "^\n";
     }
 }
 
-}  // namespace mug::lexer
+}  // namespace
+
+void ReportError(const Error& error) {
+    PrintDiagnostic("error", error.line, error.column, error.source,
+                    error.message);
+}
+
+void ReportError(std::size_t line, std::size_t column, std::string_view source,
+                 std::string_view message) {
+    PrintDiagnostic("error", line, column, source, message);
+}
+
+void ReportWarning(std::size_t line, std::size_t column,
+                   std::string_view source, std::string_view message) {
+    PrintDiagnostic("warning", line, column, source, message);
+}
+
+void Info(std::string_view message) {
+    std::cout << "info: " << message << '\n';
+}
+
+std::unexpected<Error> MakeError(std::size_t line, std::size_t column,
+                                 std::string_view source, std::string message) {
+    return std::unexpected(
+        Error{line, column, std::string(source), std::move(message)});
+}
+
+}  // namespace mug::logger

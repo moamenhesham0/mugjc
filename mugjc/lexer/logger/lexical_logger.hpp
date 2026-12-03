@@ -6,22 +6,32 @@
 #define MUGJC_LEXICAL_LOGGER_HPP
 
 #include <cstddef>
+#include <expected>
 #include <string>
+#include <string_view>
 
-namespace mug::lexer {
+namespace mug::logger {
 
-struct ParseError {
+struct Error {
     std::size_t line;
     std::size_t column;  // 1-based offset within source
     std::string source;
     std::string message;
 };
 
-class LexicalLogger {
-public:
-    static void Report(const ParseError& error);
-};
+void ReportError(const Error& error);
 
-}  // namespace mug::lexer
+void ReportError(std::size_t line, std::size_t column, std::string_view source,
+                 std::string_view message);
+
+void ReportWarning(std::size_t line, std::size_t column,
+                   std::string_view source, std::string_view message);
+
+void Info(std::string_view message);
+
+std::unexpected<Error> MakeError(std::size_t line, std::size_t column,
+                                 std::string_view source, std::string message);
+
+}  // namespace mug::logger
 
 #endif  // MUGJC_LEXICAL_LOGGER_HPP

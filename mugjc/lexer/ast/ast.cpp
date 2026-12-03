@@ -50,4 +50,7 @@ ASTNode ASTNode::Concat(ASTNode left, ASTNode right) {
     return MakeBinary<ConcatNode>(std::move(left), std::move(right));
 }
 
+AST::AST(ASTNode node, ASTType type)
+    : root_(std::make_unique<ASTNode>(std::move(node))), type_(type) {}
+
 }  // namespace mug::ast

@@ -5,7 +5,6 @@
 #ifndef MUGJC_REGEX_PARSER_HPP
 #define MUGJC_REGEX_PARSER_HPP
 #include <expected>
-#include <string>
 #include <string_view>
 
 #include "mugjc/lexer/ast/ast.hpp"
@@ -14,10 +13,11 @@
 namespace mug::lexer {
 class RegexParser {
 public:
-    using ParseResult = std::expected<ast::ASTNode, ParseError>;
+    using ParseResult = std::expected<ast::ASTNode, logger::Error>;
 
     RegexParser() = default;
     ParseResult BuildRegexAST(std::string_view regex, size_t line);
+    static ast::ASTNode BuildTextAST(std::string_view text);
 
 private:
     size_t cursor_{};
@@ -35,10 +35,6 @@ private:
     bool IsEnd() const;
     Literal Peek() const;
     void Advance();
-
-    std::unexpected<ParseError> Fail(std::string message) const;
-    std::unexpected<ParseError> FailAt(size_t column,
-                                       std::string message) const;
 };
 }  // namespace mug::lexer
 

@@ -70,12 +70,6 @@ void LexicalRulesParser::set_rules(std::string_view rules) {
     this->line_ = 1;
 }
 
-void LexicalRulesParser::ReportError(std::string_view source, size_t column,
-                                     std::string message) const {
-    LexicalLogger::Report(
-        ParseError{line_, column, std::string(source), std::move(message)});
-}
-
 std::optional<rule::Rule> LexicalRulesParser::PopPendingRule() {
     if (this->pending_rules_.empty()) {
         return std::nullopt;
@@ -89,8 +83,8 @@ std::optional<rule::Rule> LexicalRulesParser::PopPendingRule() {
 std::optional<rule::Rule> LexicalRulesParser::KeywordRule(
     const std::string_view raw_rule) {
     if (raw_rule.back() != std::to_underlying(rule::Symbol::kRightCurly)) {
-        ReportError(raw_rule, raw_rule.size(),
-                    "expected closing '}' in keyword rule");
+        logger::ReportError(line_, raw_rule.size(), raw_rule,
+                            "expected closing '}' in keyword rule");
         return std::nullopt;
     }
 
@@ -101,12 +95,13 @@ std::optional<rule::Rule> LexicalRulesParser::KeywordRule(
 
     for (auto& keyword : keywords) {
         if (!IsValidIdentifier(keyword)) {
-            ReportError(
-                raw_rule, ColumnOf(raw_rule, keyword),
+            logger::ReportError(
+                line_, ColumnOf(raw_rule, keyword), raw_rule,
                 std::format("invalid keyword identifier '{}'", keyword));
             continue;
         }
-        auto rule = rule::CreateKeywordRule(keyword, this->priority_++);
+        auto rule = rule::CreateKeywordRule(
+            keyword, RegexParser::BuildTextAST(keyword), this->priority_++);
         this->pending_rules_.push(std::move(rule));
     }
 
@@ -128,7 +123,8 @@ LexicalRulesParser::LiteralPunctuationRule(const rule::Literal symbol) {
             static_cast<char>(symbol)));
     }
 
-    return rule::CreatePunctuationRule(symbol, this->priority_++);
+    return rule::CreatePunctuationRule(symbol, ast::ASTNode::Literal(symbol),
+                                       this->priority_++);
 }
 
 std::expected<rule::Rule, std::string>
@@ -144,14 +140,16 @@ LexicalRulesParser::EscapedPunctuationRule(const std::string_view symbol) {
             std::format("invalid escape sequence '{}' in punctuation", symbol));
     }
 
-    return rule::CreatePunctuationRule(symbol.back(), this->priority_++);
+    const auto escaped_char = static_cast<rule::Literal>(symbol.back());
+    return rule::CreatePunctuationRule(
+        escaped_char, ast::ASTNode::Literal(escaped_char), this->priority_++);
 }
 
 std::optional<rule::Rule> LexicalRulesParser::PunctuationRule(
     const std::string_view raw_rule) {
     if (raw_rule.back() != std::to_underlying(rule::Symbol::kRightSquare)) {
-        ReportError(raw_rule, raw_rule.size(),
-                    "expected closing ']' in punctuation rule");
+        logger::ReportError(line_, raw_rule.size(), raw_rule,
+                            "expected closing ']' in punctuation rule");
         return std::nullopt;
     }
 
@@ -178,7 +176,8 @@ std::optional<rule::Rule> LexicalRulesParser::PunctuationRule(
         }
 
         if (!parsed) {
-            ReportError(raw_rule, ColumnOf(raw_rule, symbol), parsed.error());
+            logger::ReportError(line_, ColumnOf(raw_rule, symbol), raw_rule,
+                                parsed.error());
             continue;
         }
         this->pending_rules_.push(std::move(*parsed));
@@ -206,7 +205,8 @@ std::optional<std::string> LexicalRulesParser::TokenClass(
     const std::string_view raw_rule) {
     const size_t token_class_size = raw_rule.find_first_of(":=");
     if (token_class_size == std::string_view::npos) {
-        ReportError(raw_rule, 1, "expected ':' or '=' in regular statement");
+        logger::ReportError(line_, 1, raw_rule,
+                            "expected ':' or '=' in regular statement");
         return std::nullopt;
     }
 
@@ -222,9 +222,9 @@ std::optional<std::string> LexicalRulesParser::TokenClass(
     }
 
     if (!IsValidIdentifier(token_class)) {
-        ReportError(raw_rule,
-                    token_class.empty() ? 1 : ColumnOf(raw_rule, token_class),
-                    std::format("invalid identifier '{}'", token_class));
+        logger::ReportError(
+            line_, token_class.empty() ? 1 : ColumnOf(raw_rule, token_class),
+            raw_rule, std::format("invalid identifier '{}'", token_class));
         return std::nullopt;
     }
 
@@ -276,13 +276,15 @@ std::string LexicalRulesParser::ReplaceDefinitionWithBody(
 std::optional<rule::Rule> LexicalRulesParser::RegularStatement(
     const std::string_view raw_rule) {
     const auto token_class = TokenClass(raw_rule);
+
     if (!token_class) {
         return std::nullopt;
     }
 
     const rule::RuleType type = RegularStatementType(raw_rule);
     if (type == rule::RuleType::kUnknown) {
-        ReportError(raw_rule, 1, "expected ':' or '=' in regular statement");
+        logger::ReportError(line_, 1, raw_rule,
+                            "expected ':' or '=' in regular statement");
         return std::nullopt;
     }
 
@@ -293,14 +295,15 @@ std::optional<rule::Rule> LexicalRulesParser::RegularStatement(
 
     auto ast = regex_parser_.BuildRegexAST(token_body, line_);
     if (!ast) {
-        LexicalLogger::Report(ast.error());
+        logger::ReportError(ast.error());
         return std::nullopt;
     }
 
     if (type == rule::RuleType::kRegularDefinition) {
         if (!AddDefinition(*token_class, token_body)) {
-            ReportError(raw_rule, 1,
-                        std::format("redefinition of '{}'", *token_class));
+            logger::ReportError(
+                line_, 1, raw_rule,
+                std::format("redefinition of '{}'", *token_class));
         }
         return std::nullopt;
     }
@@ -341,7 +344,8 @@ std::optional<rule::Rule> LexicalRulesParser::NextRule() {
 
         default:
             if (!raw_rule.empty()) {
-                ReportError(raw_rule, 1, "unrecognized rule syntax");
+                logger::ReportError(line_, 1, raw_rule,
+                                    "unrecognized rule syntax");
             }
             break;
     }

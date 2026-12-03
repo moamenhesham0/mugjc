@@ -22,16 +22,6 @@ void RegexParser::Advance() {
     cursor_ = std::min(cursor_ + 1, regex_.size());
 }
 
-std::unexpected<ParseError> RegexParser::Fail(std::string message) const {
-    return FailAt(cursor_ + 1, std::move(message));
-}
-
-std::unexpected<ParseError> RegexParser::FailAt(size_t column,
-                                                std::string message) const {
-    return std::unexpected(
-        ParseError{line_, column, std::string(regex_), std::move(message)});
-}
-
 RegexParser::ParseResult RegexParser::BuildRegexAST(std::string_view regex,
                                                     size_t line) {
     regex_ = regex;
@@ -39,7 +29,7 @@ RegexParser::ParseResult RegexParser::BuildRegexAST(std::string_view regex,
     cursor_ = 0;
 
     if (regex_.empty()) {
-        return Fail("empty regular expression");
+        return logger::MakeError(line_, 1, regex_, "empty regular expression");
     }
 
     auto root = ParseAlternation();
@@ -48,10 +38,26 @@ RegexParser::ParseResult RegexParser::BuildRegexAST(std::string_view regex,
     }
 
     if (!IsEnd()) {
-        return Fail(std::format("unexpected '{}' in regular expression",
-                                static_cast<char>(Peek())));
+        return logger::MakeError(
+            line_, cursor_ + 1, regex_,
+            std::format("unexpected '{}' in regular expression",
+                        static_cast<char>(Peek())));
     }
     return root;
+}
+
+ast::ASTNode RegexParser::BuildTextAST(std::string_view text) {
+    if (text.empty()) {
+        return ast::ASTNode::Lambda();
+    }
+
+    auto node = ast::ASTNode::Literal(static_cast<Literal>(text.front()));
+    for (std::size_t i = 1; i < text.size(); ++i) {
+        node = ast::ASTNode::Concat(
+            std::move(node),
+            ast::ASTNode::Literal(static_cast<Literal>(text[i])));
+    }
+    return node;
 }
 
 RegexParser::ParseResult RegexParser::ParseAlternation() {
@@ -106,7 +112,8 @@ RegexParser::ParseResult RegexParser::ParsePostfix() {
     }
 
     if (!IsEnd() && rule::IsPostfix(Peek())) {
-        return Fail(
+        return logger::MakeError(
+            line_, cursor_ + 1, regex_,
             std::format("consecutive quantifier '{}' without parentheses",
                         static_cast<char>(Peek())));
     }
@@ -132,14 +139,16 @@ RegexParser::ParseResult RegexParser::ParseRange() {
     const auto* start_lit = std::get_if<ast::LiteralNode>(&start->node_);
     const auto* end_lit = std::get_if<ast::LiteralNode>(&end->node_);
     if (!start_lit || !end_lit) {
-        return FailAt(range_col,
-                      "range endpoints must be single literal characters");
+        return logger::MakeError(
+            line_, range_col, regex_,
+            "range endpoints must be single literal characters");
     }
     if (start_lit->value_ > end_lit->value_) {
-        return FailAt(range_col,
-                      std::format("invalid range '{}-{}': start must be <= end",
-                                  static_cast<char>(start_lit->value_),
-                                  static_cast<char>(end_lit->value_)));
+        return logger::MakeError(
+            line_, range_col, regex_,
+            std::format("invalid range '{}-{}': start must be <= end",
+                        static_cast<char>(start_lit->value_),
+                        static_cast<char>(end_lit->value_)));
     }
 
     return ast::ASTNode::Range(std::move(*start), std::move(*end));
@@ -147,7 +156,8 @@ RegexParser::ParseResult RegexParser::ParseRange() {
 
 RegexParser::ParseResult RegexParser::ParseAtom() {
     if (IsEnd()) {
-        return Fail("expected operand");
+        return logger::MakeError(line_, cursor_ + 1, regex_,
+                                 "expected operand");
     }
 
     if (Peek() == std::to_underlying(rule::Symbol::kEscape)) {
@@ -160,8 +170,10 @@ RegexParser::ParseResult RegexParser::ParseAtom() {
     }
 
     if (rule::IsSpecialLiteral(Peek())) {
-        return Fail(std::format("unexpected '{}' where operand was expected",
-                                static_cast<char>(Peek())));
+        return logger::MakeError(
+            line_, cursor_ + 1, regex_,
+            std::format("unexpected '{}' where operand was expected",
+                        static_cast<char>(Peek())));
     }
 
     auto node = ast::ASTNode::Literal(Peek());
@@ -171,13 +183,15 @@ RegexParser::ParseResult RegexParser::ParseAtom() {
 
 RegexParser::ParseResult RegexParser::ParseEscaped() {
     if (IsEnd()) {
-        return Fail("trailing '\\' at end of regular expression");
+        return logger::MakeError(line_, cursor_ + 1, regex_,
+                                 "trailing '\\' at end of regular expression");
     }
 
     const Literal ch = Peek();
     if (!rule::IsSpecialLiteral(ch) && ch != Lambda) {
-        return Fail(std::format("invalid escape sequence '\\{}'",
-                                static_cast<char>(ch)));
+        return logger::MakeError(line_, cursor_ + 1, regex_,
+                                 std::format("invalid escape sequence '\\{}'",
+                                             static_cast<char>(ch)));
     }
 
     Advance();
@@ -189,10 +203,11 @@ RegexParser::ParseResult RegexParser::ParseParenthesised() {
     Advance();
 
     if (IsEnd()) {
-        return FailAt(open_col, "unclosed '('");
+        return logger::MakeError(line_, open_col, regex_, "unclosed '('");
     }
     if (rule::IsEqREOp(Peek(), rule::REOperator::kRightParenthesis)) {
-        return Fail("empty parentheses '()'");
+        return logger::MakeError(line_, cursor_ + 1, regex_,
+                                 "empty parentheses '()'");
     }
 
     auto node = ParseAlternation();
@@ -202,7 +217,8 @@ RegexParser::ParseResult RegexParser::ParseParenthesised() {
 
     if (IsEnd() ||
         !rule::IsEqREOp(Peek(), rule::REOperator::kRightParenthesis)) {
-        return FailAt(open_col, "expected ')' to close '('");
+        return logger::MakeError(line_, open_col, regex_,
+                                 "expected ')' to close '('");
     }
 
     Advance();
