@@ -1,0 +1,29 @@
+# METHOD_BODY = STATEMENT_LIST
+# STATEMENT_LIST = STATEMENT STATEMENT_LIST_PRIME
+# STATEMENT_LIST_PRIME = STATEMENT STATEMENT_LIST_PRIME
+                       | \L
+# STATEMENT = DECLARATION
+            | IF
+            | WHILE
+            | ASSIGNMENT
+# DECLARATION = PRIMITIVE_TYPE 'id' ID_LIST_TAIL ';'
+# ID_LIST_TAIL = ',' 'id' ID_LIST_TAIL
+               | \L
+# PRIMITIVE_TYPE = 'int' | 'float' | 'boolean'
+# IF = 'if' '(' EXPRESSION ')' '{' STATEMENT_LIST '}' ELSE_PART
+# ELSE_PART = 'else' '{' STATEMENT_LIST '}'
+            | \L
+# WHILE = 'while' '(' EXPRESSION ')' '{' STATEMENT_LIST '}'
+# ASSIGNMENT = 'id' 'assign' EXPRESSION ';'
+# EXPRESSION = SIMPLE_EXPRESSION EXPRESSION_PRIME
+# EXPRESSION_PRIME = 'relop' SIMPLE_EXPRESSION
+                   | \L
+# SIMPLE_EXPRESSION = TERM SIMPLE_EXPRESSION_PRIME
+                    | SIGN TERM SIMPLE_EXPRESSION_PRIME
+# SIMPLE_EXPRESSION_PRIME = 'addop' TERM SIMPLE_EXPRESSION_PRIME
+                          | \L
+# TERM = FACTOR TERM_PRIME
+# TERM_PRIME = 'mulop' FACTOR TERM_PRIME
+             | \L
+# FACTOR = 'id' | 'num' | '(' EXPRESSION ')'
+# SIGN = 'addop'
