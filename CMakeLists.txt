@@ -1,11 +1,17 @@
 cmake_minimum_required(VERSION 3.16)
 project(mugjc CXX)
 
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
 add_executable(new_target mugjc/mugjc.cpp
         mugjc/io/io.cpp
         mugjc/io/io.hpp
-        mugjc/grammar/parser.cpp
-        mugjc/grammar/parser.hpp
+        mugjc/parser/grammar/grammar.cpp
+        mugjc/parser/grammar/grammar.hpp
+        mugjc/parser/generator/cfg_rules_parser.cpp
+        mugjc/parser/generator/cfg_rules_parser.hpp
+        mugjc/parser/generator/parser.cpp
+        mugjc/parser/generator/parser.hpp
         mugjc/lexer/generator/lexical_analyzer_generator.cpp
         mugjc/lexer/generator/lexical_analyzer_generator.hpp
         mugjc/lexer/generator/lexical_rules_parser.cpp
