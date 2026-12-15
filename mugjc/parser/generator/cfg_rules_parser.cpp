@@ -238,6 +238,7 @@ Grammar CfgRulesParser::Parse() const {
         ParseRule(raw, grammar);
     }
     grammar.Validate();
+    grammar.PrepareLL1();
     return grammar;
 }
 

@@ -20,7 +20,8 @@ void LL1TableBuilder::Build() {
     BuildParsingTable();
 }
 
-SymbolSet LL1TableBuilder::FirstOfSequence(const std::vector<Symbol>& alpha) const {
+SymbolSet LL1TableBuilder::FirstOfSequence(
+    const std::vector<Symbol>& alpha) const {
     SymbolSet result;
 
     if (alpha.empty()) {
@@ -115,8 +116,9 @@ void LL1TableBuilder::ComputeFollowSets() {
                     const std::string& B = rhs[i].name;
                     auto& follow_B = followSets_[B];
 
-                    std::vector<Symbol> beta(rhs.begin() + static_cast<std::ptrdiff_t>(i + 1),
-                                             rhs.end());
+                    std::vector<Symbol> beta(
+                        rhs.begin() + static_cast<std::ptrdiff_t>(i + 1),
+                        rhs.end());
                     const SymbolSet first_beta = FirstOfSequence(beta);
 
                     bool beta_nullable = false;
@@ -147,12 +149,14 @@ void LL1TableBuilder::InsertProductionEntry(const std::string& non_terminal,
     auto& row = table_[non_terminal];
     const auto existing = row.find(terminal_or_eof);
     if (existing != row.end()) {
-        if (const auto* existing_prod = std::get_if<Production>(&existing->second)) {
+        if (const auto* existing_prod =
+                std::get_if<Production>(&existing->second)) {
             if (*existing_prod == prod) {
                 return;
             }
             std::ostringstream err;
-            err << "Grammar is not LL(1): conflict at M[" << non_terminal << ", ";
+            err << "Grammar is not LL(1): conflict at M[" << non_terminal
+                << ", ";
             if (terminal_or_eof.IsTerminal()) {
                 err << '\'' << terminal_or_eof.name << '\'';
             } else {
@@ -168,7 +172,8 @@ void LL1TableBuilder::InsertProductionEntry(const std::string& non_terminal,
 }
 
 void LL1TableBuilder::BuildParsingTable() {
-    // Pass 1: Populate all production entries from FIRST and epsilon-FOLLOW rules.
+    // Pass 1: Populate all production entries from FIRST and epsilon-FOLLOW
+    // rules.
     for (const std::string& nt : grammar_.non_terminals()) {
         table_[nt] = {};
 
@@ -239,12 +244,14 @@ std::string LL1TableBuilder::FormatFirstAndFollow() const {
     std::ostringstream out;
     out << "=== FIRST SETS ===\n";
     for (const std::string& nt : grammar_.non_terminals()) {
-        out << "FIRST(" << nt << ") = " << format_set(firstSets_.at(nt)) << '\n';
+        out << "FIRST(" << nt << ") = " << format_set(firstSets_.at(nt))
+            << '\n';
     }
 
     out << "\n=== FOLLOW SETS ===\n";
     for (const std::string& nt : grammar_.non_terminals()) {
-        out << "FOLLOW(" << nt << ") = " << format_set(followSets_.at(nt)) << '\n';
+        out << "FOLLOW(" << nt << ") = " << format_set(followSets_.at(nt))
+            << '\n';
     }
     return out.str();
 }

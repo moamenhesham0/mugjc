@@ -13,6 +13,7 @@ namespace mug::parser {
 
 static constexpr std::string_view kLambda = "\\L";
 static constexpr std::string_view kEndOfInput = "$";
+static constexpr std::string_view kPrime = "_PRIME";
 
 enum class SymbolKind {
     kTerminal,
@@ -80,6 +81,10 @@ public:
     // not.
     void Validate() const;
 
+    // Performs Left Recursion elimination and Left Factoring
+    // to make it LL1 grammar
+    void PrepareLL1();
+
     [[nodiscard]] bool empty() const { return nonTerminals_.empty(); }
     [[nodiscard]] const std::string& start_symbol() const;
 
@@ -102,6 +107,18 @@ public:
 private:
     void RegisterNonTerminal(const std::string& name);
     void RegisterTerminal(const std::string& name);
+    [[nodiscard]] std::string NextFreshNonTerminal(
+        const std::string& base) const;
+    void AddSuffixedProductions(const std::string& lhs,
+                                std::vector<std::vector<Symbol>> bodies,
+                                const std::string& suffix_nt);
+    bool SubstituteLeadingNonTerminal(const std::string& non_terminal,
+                                      const std::string& earlier_nt);
+    bool ExpandLeadingBefore(const std::string& non_terminal, size_t limit);
+    void ElimImmediateLeftRecursion(const std::string& non_terminal);
+    bool FactorOnce(const std::string& non_terminal);
+    void ElimLeftRecursion();
+    void LeftFactoring();
 
     std::vector<std::string> nonTerminals_;
     std::unordered_set<std::string> nonTerminalSet_;
