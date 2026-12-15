@@ -23,8 +23,10 @@ public:
     void set_rules(std::string_view rules);
 
     // Parses the entire file into a validated Grammar.
+    // When `prepare_ll1` is true, eliminates left recursion and performs left
+    // factoring before returning.
     // Throws std::invalid_argument with line numbers on any syntax error.
-    [[nodiscard]] Grammar Parse() const;
+    [[nodiscard]] Grammar Parse(bool prepare_ll1 = false) const;
 
 private:
     struct RawRule {

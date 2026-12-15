@@ -232,13 +232,15 @@ void CfgRulesParser::ParseRhs(const std::string& lhs, std::string_view rhs,
     flush_alternative();
 }
 
-Grammar CfgRulesParser::Parse() const {
+Grammar CfgRulesParser::Parse(bool prepare_ll1) const {
     Grammar grammar;
     for (const RawRule& raw : CollectRawRules()) {
         ParseRule(raw, grammar);
     }
     grammar.Validate();
-    grammar.PrepareLL1();
+    if (prepare_ll1) {
+        grammar.PrepareLL1();
+    }
     return grammar;
 }
 

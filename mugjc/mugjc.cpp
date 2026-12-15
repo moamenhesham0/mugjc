@@ -5,6 +5,8 @@
 #include <exception>
 #include <iostream>
 #include <string>
+#include <string_view>
+#include <vector>
 
 #include "io/io.hpp"
 #include "lexer/generator/lexical_analyzer_generator.hpp"
@@ -15,24 +17,38 @@
 #include "parser/generator/parser.hpp"
 
 int main(int argc, char** argv) {
-    if (argc < 4) {
-        std::cerr << "usage: mugjc <rules.txt> <grammar.txt> <source-file> "
-                     "[outdir]\n";
+    bool prepare_ll1 = false;
+    std::vector<std::string> positional;
+    for (int i = 1; i < argc; ++i) {
+        const std::string_view arg = argv[i];
+        if (arg == "--prepare-ll1") {
+            prepare_ll1 = true;
+        } else if (arg.starts_with("--")) {
+            std::cerr << "unknown option: " << arg << "\n";
+            return 1;
+        } else {
+            positional.emplace_back(arg);
+        }
+    }
+
+    if (positional.size() < 3 || positional.size() > 4) {
+        std::cerr << "usage: mugjc [--prepare-ll1] <rules.txt> <grammar.txt> "
+                     "<source-file> [outdir]\n";
         return 1;
     }
-    const std::string outdir = argc > 4 ? argv[4] : ".";
+    const std::string outdir = positional.size() == 4 ? positional[3] : ".";
 
-    const auto rules = mug::io::ReadFile(argv[1]);
+    const auto rules = mug::io::ReadFile(positional[0]);
     if (!rules) {
         std::cerr << "cannot open rules file\n";
         return 1;
     }
-    const auto cfg_text = mug::io::ReadFile(argv[2]);
+    const auto cfg_text = mug::io::ReadFile(positional[1]);
     if (!cfg_text) {
         std::cerr << "cannot open grammar file\n";
         return 1;
     }
-    auto source = mug::io::ReadFile(argv[3]);
+    auto source = mug::io::ReadFile(positional[2]);
     if (!source) {
         std::cerr << "cannot open source file\n";
         return 1;
@@ -54,7 +70,7 @@ int main(int argc, char** argv) {
         mug::log::Info("lexer", "generated minimal DFA transition table");
 
         const mug::parser::Grammar grammar =
-            mug::parser::CfgRulesParser(*cfg_text).Parse();
+            mug::parser::CfgRulesParser(*cfg_text).Parse(prepare_ll1);
         mug::parser::LL1TableBuilder table_builder(grammar);
         table_builder.Build();
         mug::log::Info("parser", "built LL(1) predictive parsing table");
