@@ -4,10 +4,10 @@
 
 #include "lexical_analyzer.hpp"
 
-#include <algorithm>
 #include <cctype>
-#include <iostream>
 #include <utility>
+
+#include "../../logger/logger.hpp"
 
 namespace mug::lexer {
 LexicalAnalyzer::LexicalAnalyzer(FA::DFA dfa) : dfa_(std::move(dfa)) {}
@@ -15,6 +15,20 @@ LexicalAnalyzer::LexicalAnalyzer(FA::DFA dfa) : dfa_(std::move(dfa)) {}
 void LexicalAnalyzer::set_source(std::string source) {
     source_ = std::move(source);
     cursor_ = 0;
+    line_ = 1;
+    column_ = 1;
+}
+
+void LexicalAnalyzer::AdvanceTo(size_t new_cursor) {
+    while (cursor_ < new_cursor) {
+        if (source_[cursor_] == '\n') {
+            ++line_;
+            column_ = 1;
+        } else {
+            ++column_;
+        }
+        ++cursor_;
+    }
 }
 
 size_t LexicalAnalyzer::Intern(const std::string& lexeme) {
@@ -29,7 +43,7 @@ std::optional<token::Token> LexicalAnalyzer::NextToken() {
     while (true) {
         while (cursor_ < source_.size() &&
                std::isspace(static_cast<unsigned char>(source_[cursor_]))) {
-            ++cursor_;
+            AdvanceTo(cursor_ + 1);
         }
         if (cursor_ >= source_.size()) {
             return std::nullopt;
@@ -51,22 +65,23 @@ std::optional<token::Token> LexicalAnalyzer::NextToken() {
         }
 
         if (last == nullptr) {  // error recovery: report, skip one char
-            const auto line = 1 + std::count(source_.begin(),
-                                             source_.begin() + cursor_, '\n');
-            std::cerr << "Lexical error at line " << line
-                      << ": unexpected character '" << source_[cursor_]
-                      << "'\n";
-            ++cursor_;
+            mug::log::Error("lexer",
+                            "unexpected character '" +
+                                std::string(1, source_[cursor_]) + "'",
+                            line_, column_);
+            AdvanceTo(cursor_ + 1);
             continue;
         }
 
         token::Token result;
         result.type = *last;
         result.lexeme = source_.substr(cursor_, last_end - cursor_);
+        result.line = line_;
+        result.column = column_;
         if (result.type == token::kIdentifier) {
             result.symbol_index = Intern(result.lexeme);
         }
-        cursor_ = last_end;
+        AdvanceTo(last_end);
         return result;
     }
 }

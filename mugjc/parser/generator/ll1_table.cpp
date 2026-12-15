@@ -1,6 +1,7 @@
 #include "ll1_table.hpp"
 
 #include <algorithm>
+#include <iomanip>
 #include <sstream>
 #include <stdexcept>
 
@@ -257,6 +258,19 @@ std::string LL1TableBuilder::FormatFirstAndFollow() const {
 }
 
 std::string LL1TableBuilder::FormatParsingTable() const {
+    std::vector<Production> ordered_prods;
+    for (const std::string& nt : grammar_.non_terminals()) {
+        for (const Production& prod : grammar_.ProductionsOf(nt)) {
+            ordered_prods.push_back(prod);
+        }
+    }
+
+    auto prod_label = [&](const Production& prod) {
+        const auto it =
+            std::find(ordered_prods.begin(), ordered_prods.end(), prod);
+        return "P" + std::to_string(it - ordered_prods.begin() + 1);
+    };
+
     std::vector<Symbol> columns;
     columns.reserve(grammar_.terminals().size() + 1);
     for (const std::string& t : grammar_.terminals()) {
@@ -264,29 +278,59 @@ std::string LL1TableBuilder::FormatParsingTable() const {
     }
     columns.push_back(Symbol::EndOfInput());
 
-    std::ostringstream out;
-    out << "=== LL(1) PREDICTIVE PARSING TABLE ===\n";
+    auto col_header = [](const Symbol& col) {
+        return col.IsTerminal() ? ("'" + col.name + "'") : col.name;
+    };
+
+    size_t row_width = std::string("NON-TERMINAL").size();
     for (const std::string& nt : grammar_.non_terminals()) {
-        out << "[" << nt << "]\n";
+        row_width = std::max(row_width, nt.size());
+    }
+
+    const size_t cell_min = std::max<size_t>(
+        4, ("P" + std::to_string(ordered_prods.size())).size());
+    std::vector<size_t> col_widths;
+    col_widths.reserve(columns.size());
+    for (const Symbol& col : columns) {
+        col_widths.push_back(std::max(cell_min, col_header(col).size()));
+    }
+
+    std::ostringstream out;
+    out << "=== PRODUCTIONS ===\n";
+    for (size_t i = 0; i < ordered_prods.size(); ++i) {
+        out << "  P" << (i + 1) << ": " << ordered_prods[i].ToString() << '\n';
+    }
+
+    out << "\n=== LL(1) PREDICTIVE PARSING TABLE ===\n";
+    out << std::left << std::setw(static_cast<int>(row_width))
+        << "NON-TERMINAL";
+    for (size_t c = 0; c < columns.size(); ++c) {
+        out << " | " << std::setw(static_cast<int>(col_widths[c]))
+            << col_header(columns[c]);
+    }
+    out << '\n';
+
+    size_t total_width = row_width;
+    for (size_t w : col_widths) {
+        total_width += 3 + w;
+    }
+    out << std::string(total_width, '-') << '\n';
+
+    for (const std::string& nt : grammar_.non_terminals()) {
+        out << std::left << std::setw(static_cast<int>(row_width)) << nt;
         const auto& row = table_.at(nt);
-        for (const Symbol& col : columns) {
-            const auto it = row.find(col);
-            if (it != row.end()) {
-                out << "  ";
-                if (col.IsTerminal()) {
-                    out << '\'' << col.name << '\'';
-                } else {
-                    out << col.name;
-                }
-                out << "  ==>  ";
+        for (size_t c = 0; c < columns.size(); ++c) {
+            std::string cell = "-";
+            if (const auto it = row.find(columns[c]); it != row.end()) {
                 if (const auto* prod = std::get_if<Production>(&it->second)) {
-                    out << prod->ToString();
+                    cell = prod_label(*prod);
                 } else {
-                    out << "sync";
+                    cell = "sync";
                 }
-                out << '\n';
             }
+            out << " | " << std::setw(static_cast<int>(col_widths[c])) << cell;
         }
+        out << '\n';
     }
     return out.str();
 }

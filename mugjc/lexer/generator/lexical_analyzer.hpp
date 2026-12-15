@@ -32,12 +32,18 @@ public:
         return symbolTable_;
     }
 
+    [[nodiscard]] size_t line() const { return line_; }
+    [[nodiscard]] size_t column() const { return column_; }
+
 private:
     size_t Intern(const std::string& lexeme);
+    void AdvanceTo(size_t new_cursor);
 
     FA::DFA dfa_;
     std::string source_;
     size_t cursor_ = 0;
+    size_t line_ = 1;
+    size_t column_ = 1;
     std::vector<std::string> symbolTable_;
     std::unordered_map<std::string, size_t> symbolIndex_;
 };

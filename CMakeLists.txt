@@ -30,5 +30,7 @@ add_executable(new_target mugjc/mugjc.cpp
         mugjc/lexer/finite_automata/thompson.hpp
         mugjc/parser/generator/ll1_table.hpp
         mugjc/parser/generator/ll1_table.cpp
+        mugjc/logger/logger.hpp
+        mugjc/logger/logger.cpp
 )
 target_compile_features(new_target PRIVATE cxx_std_20)
